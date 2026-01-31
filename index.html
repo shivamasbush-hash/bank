@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ExamTym - Advanced Test Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; background-color: #f0f0f0; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
+
+        /* Palette Status Colors */
+        .status-answered { background-color: #22c55e; color: white; border-color: #22c55e; } /* Green */
+        .status-not_answered { background-color: #ef4444; color: white; border-color: #ef4444; } /* Red */
+        .status-marked { background-color: #9333ea; color: white; border-color: #9333ea; border-radius: 50%; } /* Purple */
+        .status-marked_answered { background-color: #9333ea; color: white; border-color: #9333ea; position: relative; } /* Purple */
+        .status-marked_answered::after { content: '✔'; position: absolute; bottom: -4px; right: -2px; font-size: 8px; color: #22c55e; background: white; border-radius: 50%; padding: 0 2px; }
+        .status-not_visited { background-color: white; color: black; border-color: #d1d5db; } /* White/Gray */
+        .current-question { border: 2px solid #2563eb !important; transform: scale(1.1); box-shadow: 0 0 5px rgba(37, 99, 235, 0.5); }
+    </style>
+</head>
+<body class="h-[100dvh] flex flex-col overflow-hidden">
+
+    <div id="root" class="h-full flex flex-col"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo, useRef } = React;
+// =================================================================
+        // 📚 TEST DATA (NTA CUET PG COMMERCE - LAW AND PRACTICE OF BANKING)
+        // =================================================================
+        const TEST_DATA = {
+            title: "NTA CUET PG COMMERCE - LAW AND PRACTICE OF BANKING",
+            organization: "EXAMTYM",
+            durationMinutes: 35,
+            totalMarks: 120,
+            marksForCorrect: 4,
+            marksForWrong: 1,
+            questions: [
+                {
+                    id: 1,
+                    question: "Section 5(b) of the Banking Regulation Act, 1949 defines \"Banking\" as:",
+                    options: [
+                        { id: "1", text: "Dealing in foreign exchange and securities." },
+                        { id: "2", text: "Accepting, for the purpose of lending or investment, of deposits of money from the public, repayable on demand or otherwise." },
+                        { id: "3", text: "Issuing letters of credit and guarantees." },
+                        { id: "4", text: "Providing safe custody services." }
+                    ],
+                    correctAnswer: "2",
+                    explanation: "Section 5(b) provides the statutory definition of Banking. The core elements are: (a) Accepting deposits from the public, (b) Purpose must be lending or investment, and (c) Repayable on demand or otherwise (e.g., fixed deposits) and withdrawable by cheque, draft, order, or otherwise."
+                },
+                {
+                    id: 2,
+                    question: "The Reserve Bank of India (RBI) was nationalized in the year:",
+                    options: [
+                        { id: "1", text: "1935" },
+                        { id: "2", text: "1947" },
+                        { id: "3", text: "1949" },
+                        { id: "4", text: "1969" }
+                    ],
+                    correctAnswer: "3",
+                    explanation: "The RBI was established on April 1, 1935, under the RBI Act, 1934, initially as a private shareholders' bank. It was nationalized on January 1, 1949, via the Reserve Bank (Transfer to Public Ownership) Act, 1948, to align it with the newly independent nation's economic policies."
+                },
+                {
+                    id: 3,
+                    question: "The primary relationship between a banker and a customer when the customer deposits money in a savings account is:",
+                    options: [
+                        { id: "1", text: "Principal and Agent" },
+                        { id: "2", text: "Trustee and Beneficiary" },
+                        { id: "3", text: "Debtor and Creditor" },
+                        { id: "4", text: "Bailee and Bailor" }
+                    ],
+                    correctAnswer: "3",
+                    explanation: "When a customer deposits money, the bank borrows the money and agrees to repay it on demand. Thus, the Banker becomes the Debtor (borrower) and the Customer becomes the Creditor (lender). The money becomes the bank's property to use, subject to repayment obligation."
+                },
+                {
+                    id: 4,
+                    question: "A \"Garnishee Order\" is issued by:",
+                    options: [
+                        { id: "1", text: "The Bank Manager" },
+                        { id: "2", text: "The Reserve Bank of India" },
+                        { id: "3", text: "A Court of Law" },
+                        { id: "4", text: "The Income Tax Officer" }
+                    ],
+                    correctAnswer: "3",
+                    explanation: "A Garnishee Order is a legal order issued by a Court (at the request of a Judgment Creditor) attaching the funds of a judgment debtor lying in a bank account. The bank (Garnishee) is directed not to release funds to the customer (Judgment Debtor) until directed by the court."
+                },
+                {
+                    id: 5,
+                    question: "\"KYC\" guidelines are issued by RBI under which Section of the Banking Regulation Act, 1949?",
+                    options: [
+                        { id: "1", text: "Section 35A" },
+                        { id: "2", text: "Section 21" },
+                        { id: "3", text: "Section 45" },
+                        { id: "4", text: "Section 5" }
+                    ],
+                    correctAnswer: "1",
+                    explanation: "Know Your Customer (KYC) norms are issued under Section 35A of the Banking Regulation Act, 1949, read with Rule 9(14) of the Prevention of Money-Laundering (Maintenance of Records) Rules, 2005. Section 35A empowers RBI to give directions to banking companies in the public interest."
+                },
+                {
+                    id: 6,
+                    question: "Which endorsement restricts the further negotiation of a cheque?",
+                    options: [
+                        { id: "1", text: "Blank Endorsement" },
+                        { id: "2", text: "San Recour Endorsement" },
+                        { id: "3", text: "Restrictive Endorsement" },
+                        { id: "4", text: "Conditional Endorsement" }
+                    ],
+                    correctAnswer: "3",
+                    explanation: "A Restrictive Endorsement (Section 50, NI Act) prohibits further negotiation of the instrument. For example, endorsing \"Pay C Only\" or \"For the account of C only.\" This ends the negotiability of the instrument, and the endorsee constitutes only an agent to receive the money."
+                },
+                {
+                    id: 7,
+                    question: "The \"Ombudsman Scheme\" in banking is primarily a mechanism for:",
+                    options: [
+                        { id: "1", text: "Recruiting bank staff" },
+                        { id: "2", text: "Auditing bank branches" },
+                        { id: "3", text: "Redressal of customer grievances" },
+                        { id: "4", text: "Fixing interest rates" }
+                    ],
+                    correctAnswer: "3",
+                    explanation: "The Banking Ombudsman Scheme (now Integrated Ombudsman Scheme, 2021) is a cost-free, expeditious quasi-judicial forum set up by the RBI to resolve complaints of bank customers regarding deficiency in services (e.g., non-payment of cheques, hidden charges, unauthorized debits)."
+                },
+                {
+                    id: 8,
+                    question: "What does \"NPA\" stand for in banking terminology?",
+                    options: [
+                        { id: "1", text: "Net Performing Asset" },
+                        { id: "2", text: "Non-Performing Asset" },
+                        { id: "3", text: "New Profit Account" },
+                        { id: "4", text: "No Principal Account" }
+                    ],
+                    correctAnswer: "2",
+                    explanation: "NPA stands for Non-Performing Asset. It refers to a loan or advance for which the principal or interest payment remained overdue for a period of 90 days. Banks are required to classify such assets and make provisions against them as they cease to generate income."
+                },
+                {
+                    id: 9,
+                    question: "\"Crossing\" of a cheque is a direction to the:",
+                    options: [
+                        { id: "1", text: "Paying Banker" },
+                        { id: "2", text: "Collecting Banker" },
+                        { id: "3", text: "Customer" },
+                        { id: "4", text: "RBI" }
+                    ],
+                    correctAnswer: "1",
+                    explanation: "Crossing (two parallel transverse lines) is a direction to the Paying Banker not to pay the money across the counter (cash payment) but to pay it only to a banker (credit the payee's account). It is a safety measure to prevent payment to a wrongful holder."
+                },
+                {
+                    id: 10,
+                    question: "Match the Section of the Negotiable Instruments Act, 1881 with the definition:\n\nList I (Definition)\nA. Promissory Note\nB. Bill of Exchange\nC. Cheque\nD. Holder in Due Course\n\nList II (Section)\nI. Section 6\nII. Section 4\nIII. Section 5\nIV. Section 9",
+                    options: [
+                        { id: "1", text: "A-I, B-II, C-III, D-IV" },
+                        { id: "2", text: "A-II, B-III, C-I, D-IV" },
+                        { id: "3", text: "A-III, B-II, C-I, D-IV" },
+                        { id: "4", text: "A-II, B-I, C-III, D-IV" }
+                    ],
+                    correctAnswer: "2",
+                    explanation: "Promissory Note: Section 4 (Unconditional undertaking to pay). Bill of Exchange: Section 5 (Unconditional order to pay). Cheque: Section 6 (Bill of exchange drawn on a specified banker). Holder in Due Course: Section 9."
+                },
+                {
+                    id: 11,
+                    question: "Arrange the following banking reforms/events in chronological order:\nA. Establishment of SBI\nB. Nationalization of 14 Major Banks\nC. Establishment of RRBs (Regional Rural Banks)\nD. Implementation of Narasimham Committee I Report",
+                    options: [
+                        { id: "1", text: "A, B, C, D" },
+                        { id: "2", text: "A, C, B, D" },
+                        { id: "3", text: "B, A, C, D" },
+                        { id: "4", text: "B, C, A, D" }
+                    ],
+                    correctAnswer: "1",
+                    explanation: "Establishment of SBI: 1955 (SBI Act). Nationalization of 14 Banks: 1969. Establishment of RRBs: 1975 (Ordinance/Act). Narasimham Committee I Report: 1991 (Financial Sector Reforms). Correct Order: A, B, C, D."
+                },
+                {
+                    id: 12,
+                    question: "Statement I: A \"General Lien\" gives the banker the right to retain any goods/securities of the customer for a general balance of account.\nStatement II: Banker's Lien is an \"Implied Pledge.\"",
+                    options: [
+                        { id: "1", text: "Both Statement I and II are correct." },
+                        { id: "2", text: "Both Statement I and II are incorrect." },
+                        { id: "3", text: "Statement I is correct but Statement II is incorrect." },
+                        { id: "4", text: "Statement I is incorrect but Statement II is correct." }
+                    ],
+                    correctAnswer: "1",
+                    explanation: "Statement I is correct; under Section 171 of the Contract Act, bankers have a general lien on all goods bailed to them in the general course of business. Statement II is correct; it is judicially recognized as an \"Implied Pledge,\" meaning the banker can sell the goods after giving reasonable notice (unlike a normal lien which is only a right to retain)."
+                },
+                {
+                    id: 13,
+                    question: "Match the Mode of Creating Charge with the Subject Matter:\n\nList I (Mode)\nA. Mortgage\nB. Pledge\nC. Hypothecation\nD. Assignment\n\nList II (Subject Matter)\nI. Movable goods (Possession remains with borrower)\nII. Immovable Property (Land/Building)\nIII. Movable goods (Possession transferred to bank)\nIV. Actionable Claims (LIC Policy/Book Debts)",
+                    options: [
+                        { id: "1", text: "A-II, B-III, C-I, D-IV" },
+                        { id: "2", text: "A-I, B-II, C-III, D-IV" },
+                        { id: "3", text: "A-II, B-I, C-IV, D-III" },
+                        { id: "4", text: "A-III, B-II, C-I, D-IV" }
+                    ],
+                    correctAnswer: "1",
+                    explanation: "Mortgage: Immovable property (II). Pledge: Movables with possession transfer (Gold loan) (III). Hypothecation: Movables without possession transfer (Car loan) (I). Assignment: Transfer of rights in actionable claims (IV)."
+                },
+                {
+                    id: 14,
+                    question: "In the context of \"Priority Sector Lending\" (PSL), which of the following is NOT typically considered a priority sector?",
+                    options: [
+                        { id: "1", text: "Agriculture" },
+                        { id: "2", text: "MSMEs" },
+                        { id: "3", text: "Large Corporate Infrastructure Projects" },
+                        { id: "4", text: "Export Credit" }
+                    ],
+                    correctAnswer: "3",
+                    explanation: "Priority Sector Lending aims to provide credit to sectors that impact large sections of the population and the weaker sections. It includes Agriculture, MSME, Export Credit, Education, Housing, Social Infrastructure, and Renewable Energy. Large Corporate Infrastructure is generally Commercial Lending, not PSL."
+                },
+                {
+                    id: 15,
+                    question: "Statement I: \"Not Negotiable\" crossing on a cheque restricts the transferability of the cheque.\nStatement II: It warns the transferee that they cannot get a better title than the transferor.",
+                    options: [
+                        { id: "1", text: "Both Statement I and II are correct." },
+                        { id: "2", text: "Both Statement I and II are incorrect." },
+                        { id: "3", text: "Statement I is correct but Statement II is incorrect." },
+                        { id: "4", text: "Statement I is incorrect but Statement II is correct." }
+                    ],
+                    correctAnswer: "4",
+                    explanation: "Statement I is incorrect; \"Not Negotiable\" crossing does not restrict transferability (the cheque can still be endorsed and transferred). Statement II is correct; it restricts the negotiability (the feature where a transferee in good faith gets a clean title). If the title is defective, the defect travels with the cheque."
+                },
+                {
+                    id: 16,
+                    question: "Under the Basel III norms, the minimum Capital to Risk-Weighted Assets Ratio (CRAR) required to be maintained by Indian banks (including Capital Conservation Buffer) is:",
+                    options: [
+                        { id: "1", text: "8%" },
+                        { id: "2", text: "9%" },
+                        { id: "3", text: "11.5%" },
+                        { id: "4", text: "10.5%" }
+                    ],
+                    correctAnswer: "3",
+                    explanation: "As per RBI guidelines aligning with Basel III, banks in India are required to maintain a minimum CRAR of 9% plus a Capital Conservation Buffer (CCB) of 2.5%, totaling 11.5%. (Global Basel III norm is 8% + 2.5% = 10.5%, but RBI is stricter)."
+                },
+                {
+                    id: 17,
+                    question: "Which of the following is a function of the \"Paying Banker\"?",
+                    options: [
+                        { id: "1", text: "Collecting the proceeds of a cheque for a customer." },
+                        { id: "2", text: "Honouring the customer's cheque if funds are sufficient." },
+                        { id: "3", text: "Issuing a debit card." },
+                        { id: "4", text: "Opening a letter of credit." }
+                    ],
+                    correctAnswer: "2",
+                    explanation: "The Paying Banker (Drawee Bank) is the bank on which the cheque is drawn. Its statutory duty (Section 31 NI Act) is to pay the customer's cheque upon presentation, provided there are sufficient funds, the cheque is technically correct, and there is no legal bar to payment."
+                },
+                {
+                    id: 18,
+                    question: "Match the Banking Risk:\n\nList I (Risk)\nA. Credit Risk\nB. Market Risk\nC. Operational Risk\nD. Liquidity Risk\n\nList II (Description)\nI. Risk of loss due to adverse market movements (Interest/Forex)\nII. Risk of borrower default\nIII. Risk of inability to meet short-term obligations\nIV. Risk from failed internal processes, people, or systems",
+                    options: [
+                        { id: "1", text: "A-II, B-I, C-IV, D-III" },
+                        { id: "2", text: "A-I, B-II, C-III, D-IV" },
+                        { id: "3", text: "A-II, B-IV, C-I, D-III" },
+                        { id: "4", text: "A-III, B-I, C-IV, D-II" }
+                    ],
+                    correctAnswer: "1",
+                    explanation: "Credit Risk: Default by borrower (II). Market Risk: Interest rate/Forex fluctuations (I). Operational Risk: Internal failures/Fraud/Systems (IV). Liquidity Risk: Shortage of liquid cash to meet demands (III)."
+                },
+                {
+                    id: 19,
+                    question: "Statement I: A \"Minor\" can open and operate a savings bank account independently.\nStatement II: A minor cannot be sued for the recovery of an overdraft.",
+                    options: [
+                        { id: "1", text: "Both Statement I and II are correct." },
+                        { id: "2", text: "Both Statement I and II are incorrect." },
+                        { id: "3", text: "Statement I is correct but Statement II is incorrect." },
+                        { id: "4", text: "Statement I is incorrect but Statement II is correct." }
+                    ],
+                    correctAnswer: "1",
+                    explanation: "Statement I is correct; RBI allows minors above 10 years to open and operate accounts independently (to promote financial inclusion). Statement II is correct; under the Contract Act, an agreement with a minor is void ab initio, so a bank cannot recover an overdraft (loan) from a minor."
+                },
+                {
+                    id: 20,
+                    question: "\"Right of Set-off\" allows a banker to:",
+                    options: [
+                        { id: "1", text: "Sell the pledged goods." },
+                        { id: "2", text: "Combine two or more accounts of the same customer to adjust a debit balance against a credit balance." },
+                        { id: "3", text: "Retain goods until debt is paid." },
+                        { id: "4", text: "Charge compound interest." }
+                    ],
+                    correctAnswer: "2",
+                    explanation: "The Right of Set-off (or Combination of Accounts) is the banker's right to merge two accounts in the same name and same right to recover a debt. For example, adjusting an overdraft in Account A against a credit balance in Account B."
+                },
+                {
+                    id: 21,
+                    question: "Section 131 of the Negotiable Instruments Act provides protection to the:",
+                    options: [
+                        { id: "1", text: "Paying Banker" },
+                        { id: "2", text: "Collecting Banker" },
+                        { id: "3", text: "Holder in Due Course" },
+                        { id: "4", text: "Drawer" }
+                    ],
+                    correctAnswer: "2",
+                    explanation: "Section 131 protects the Collecting Banker who receives payment for a customer of a crossed cheque in good faith and without negligence. If the customer's title proves defective, the bank is not liable to the true owner for \"conversion.\""
+                },
+                {
+                    id: 22,
+                    question: "The \"Clayton’s Rule\" applies to:",
+                    options: [
+                        { id: "1", text: "Appropriation of payments in a running account (like Cash Credit)." },
+                        { id: "2", text: "Calculation of interest on Savings Account." },
+                        { id: "3", text: "Valuation of NPAs." },
+                        { id: "4", text: "Safe deposit lockers." }
+                    ],
+                    correctAnswer: "1",
+                    explanation: "Clayton’s Rule (from Devaynes vs. Noble) states that in a running account (where credits and debits happen continuously), the first item on the debit side is discharged by the first item on the credit side (FIFO principle). It is vital for determining liability in overdrafts/guarantees."
+                },
+                {
+                    id: 23,
+                    question: "Which committee recommended the \"Base Rate\" system (later MCLR) for pricing loans?",
+                    options: [
+                        { id: "1", text: "Deepak Mohanty Committee" },
+                        { id: "2", text: "Deepak Parekh Committee" },
+                        { id: "3", text: "Working Group on Benchmark Prime Lending Rate (BPLR)" },
+                        { id: "4", text: "Urjit Patel Committee" }
+                    ],
+                    correctAnswer: "3",
+                    explanation: "The RBI Working Group (2009) reviewed the BPLR system and recommended the Base Rate system (implemented 2010) to ensure transparency in lending rates. Later, this evolved into MCLR (Marginal Cost of Funds based Lending Rate) and now EBLR (External Benchmark)."
+                },
+                {
+                    id: 24,
+                    question: "A \"Material Alteration\" of a negotiable instrument renders it:",
+                    options: [
+                        { id: "1", text: "Void against persons who were parties before the alteration and did not consent to it." },
+                        { id: "2", text: "Valid if the alteration benefits the holder." },
+                        { id: "3", text: "Voidable at the option of the holder." },
+                        { id: "4", text: "Valid in all cases." }
+                    ],
+                    correctAnswer: "1",
+                    explanation: "Under Section 87 of the NI Act, any material alteration (changing date, sum, time, place) renders the instrument Void against anyone who was a party to it at the time of alteration and did not consent to it. It remains valid against those who made or consented to the alteration."
+                },
+                {
+                    id: 25,
+                    question: "Assertion (A): A banker is justified in refusing payment of a cheque dated subsequent to the date of its presentation (Post-Dated Cheque).\nReason (R): A post-dated cheque is not a \"cheque\" in the eyes of law on the date of presentation because a cheque must always be payable on demand.",
+                    options: [
+                        { id: "1", text: "Both (A) and (R) are correct and (R) is the correct explanation of (A)." },
+                        { id: "2", text: "Both (A) and (R) are correct but (R) is NOT the correct explanation of (A)." },
+                        { id: "3", text: "(A) is correct but (R) is incorrect." },
+                        { id: "4", text: "(A) is incorrect but (R) is correct." }
+                    ],
+                    correctAnswer: "1",
+                    explanation: "A cheque is defined as payable on demand. A post-dated cheque becomes a valid cheque only on the date written on its face. Before that date, it is akin to a Bill of Exchange not yet due. The banker cannot pay it because the mandate from the customer (drawer) is to pay only on or after that future date. Paying earlier is a breach of mandate."
+                },
+                {
+                    id: 26,
+                    question: "Case Study: Mr. A forges Mr. B’s signature as an endorser on a cheque and transfers it to Mr. C, who takes it in good faith and for value. Mr. C presents it for payment, and the bank pays it. Who bears the loss?",
+                    options: [
+                        { id: "1", text: "The Paying Banker." },
+                        { id: "2", text: "Mr. C (The Holder)." },
+                        { id: "3", text: "Mr. B (True Owner)." },
+                        { id: "4", text: "The Drawer." }
+                    ],
+                    correctAnswer: "2",
+                    explanation: "A forged endorsement conveys no title (Forgery is a nullity). Therefore, Mr. C (even if bona fide) acquires no title to the cheque. The Paying Banker is protected under Section 85(1) if it pays in due course (endorsement looks regular). The loss falls on Mr. C, who must refund the money to the True Owner (Mr. B). Note: Protection applies to order cheques with forged endorsements. Bearer cheques are different."
+                },
+                {
+                    id: 27,
+                    question: "Numerical Application (Capital Adequacy):\nBank X has Tier I Capital of ₹100 Cr and Tier II Capital of ₹50 Cr. Its Risk-Weighted Assets (RWA) are ₹1,200 Cr. What is its Capital Adequacy Ratio (CAR)?",
+                    options: [
+                        { id: "1", text: "12.5%" },
+                        { id: "2", text: "10%" },
+                        { id: "3", text: "8.33%" },
+                        { id: "4", text: "15%" }
+                    ],
+                    correctAnswer: "1",
+                    explanation: "Formula: CAR = (Tier I Capital + Tier II Capital) / Risk Weighted Assets * 100. CAR = (100 + 50) / 1200 * 100 = 150 / 1200 * 100 = 12.5%. This is above the regulatory minimum (11.5% in India), so the bank is healthy."
+                },
+                {
+                    id: 28,
+                    question: "Assertion (A): The Statutory Liquidity Ratio (SLR) is a quantitative tool of credit control.\nReason (R): By raising the SLR, the RBI restricts the lending capacity of commercial banks, as they must park more funds in liquid assets (Gold/G-Secs) rather than lending to the public.",
+                    options: [
+                        { id: "1", text: "Both (A) and (R) are correct and (R) is the correct explanation of (A)." },
+                        { id: "2", text: "Both (A) and (R) are correct but (R) is NOT the correct explanation of (A)." },
+                        { id: "3", text: "(A) is correct but (R) is incorrect." },
+                        { id: "4", text: "(A) is incorrect but (R) is correct." }
+                    ],
+                    correctAnswer: "1",
+                    explanation: "SLR requires banks to maintain a certain percentage of NDTL in liquid assets (Cash, Gold, Approved Securities). Raising SLR reduces the loanable funds available with banks, thereby contracting credit supply in the economy. This confirms SLR as a quantitative credit control tool."
+                },
+                {
+                    id: 29,
+                    question: "Case Study: A customer (Judgment Debtor) has a credit balance of ₹50,000 in his account. A Garnishee Order Nisi is received by the bank for ₹30,000. Subsequently, a cheque for ₹10,000 is presented. The bank should:",
+                    options: [
+                        { id: "1", text: "Dishonour the cheque." },
+                        { id: "2", text: "Pay the cheque from the remaining balance." },
+                        { id: "3", text: "Pay the cheque and ignore the order." },
+                        { id: "4", text: "Close the account." }
+                    ],
+                    correctAnswer: "2",
+                    explanation: "A Garnishee Order typically attaches the entire balance unless it specifies a limit. However, if the order is for a specific amount (₹30k) and the balance is sufficient (₹50k), the bank may earmark the attached amount and allow operation on the surplus (₹20k). Since the cheque (₹10k) is within the surplus, it can be paid. Note: If the order attaches \"all debts,\" the account is frozen entirely. Assuming modern practice of specific attachment."
+                },
+                {
+                    id: 30,
+                    question: "Assertion (A): Banks cannot exercise the Right of Lien on safe custody deposits (e.g., sealed boxes).\nReason (R): In safe custody, the relationship is that of Bailee and Bailor, and the goods are entrusted for a specific purpose inconsistent with the right of lien.",
+                    options: [
+                        { id: "1", text: "Both (A) and (R) are correct and (R) is the correct explanation of (A)." },
+                        { id: "2", text: "Both (A) and (R) are correct but (R) is NOT the correct explanation of (A)." },
+                        { id: "3", text: "(A) is correct but (R) is incorrect." },
+                        { id: "4", text: "(A) is incorrect but (R) is correct." }
+                    ],
+                    correctAnswer: "1",
+                    explanation: "General Lien (Section 171) applies to goods received in the \"ordinary course of banking business.\" Goods given for Safe Custody are for a specific purpose (bailment for safe-keeping). This specific purpose negates the general right of lien. The banker acts as a Bailee/Trustee here, not a creditor holding security."
+                }
+            ]
+        };
+
+        // --- ICONS ---
+        const Icons = {
+            Menu: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>,
+            Info: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>,
+            User: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
+        };
+
+        // --- MAIN COMPONENT ---
+        const App = () => {
+            const [currentQIndex, setCurrentQIndex] = useState(0);
+            const [answers, setAnswers] = useState({}); // { qId: optionId }
+            const [status, setStatus] = useState({});   // { qId: 'visited' | 'answered' | 'marked' | 'marked_answered' }
+            const [timeLeft, setTimeLeft] = useState(TEST_DATA.durationMinutes * 60);
+            const [isSubmitted, setIsSubmitted] = useState(false);
+            const [isPaletteOpen, setIsPaletteOpen] = useState(false); // Mobile drawer
+
+            // Initialize status
+            useEffect(() => {
+                const initStatus = {};
+                TEST_DATA.questions.forEach((q, i) => {
+                    initStatus[q.id] = i === 0 ? 'not_answered' : 'not_visited';
+                });
+                setStatus(initStatus);
+            }, []);
+
+            // Timer
+            useEffect(() => {
+                if (isSubmitted) return;
+                const timer = setInterval(() => {
+                    setTimeLeft(prev => {
+                        if (prev <= 0) {
+                            handleSubmit();
+                            return 0;
+                        }
+                        return prev - 1;
+                    });
+                }, 1000);
+                return () => clearInterval(timer);
+            }, [isSubmitted]);
+
+            const formatTime = (seconds) => {
+                const h = Math.floor(seconds / 3600);
+                const m = Math.floor((seconds % 3600) / 60);
+                const s = seconds % 60;
+                return `${h > 0 ? h + ':' : ''}${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            };
+
+            // Logic for Status Updates
+            const updateStatus = (qid, newStatus) => {
+                setStatus(prev => ({
+                    ...prev,
+                    [qid]: newStatus
+                }));
+            };
+
+            const handleOptionSelect = (optId) => {
+                const currentQ = TEST_DATA.questions[currentQIndex];
+                setAnswers(prev => ({ ...prev, [currentQ.id]: optId }));
+                // Immediate update to "Not Answered" -> "Answered" is handled on navigation or explicit save, 
+                // but usually clicking an option visually selects it.
+            };
+
+            const handleSaveAndNext = () => {
+                const currentQ = TEST_DATA.questions[currentQIndex];
+                if (answers[currentQ.id]) {
+                    updateStatus(currentQ.id, 'answered');
+                } else {
+                    updateStatus(currentQ.id, 'not_answered');
+                }
+                
+                if (currentQIndex < TEST_DATA.questions.length - 1) {
+                    const nextQ = TEST_DATA.questions[currentQIndex + 1];
+                    if (status[nextQ.id] === 'not_visited') {
+                         updateStatus(nextQ.id, 'not_answered');
+                    }
+                    setCurrentQIndex(prev => prev + 1);
+                }
+            };
+
+            const handleMarkForReview = () => {
+                const currentQ = TEST_DATA.questions[currentQIndex];
+                if (answers[currentQ.id]) {
+                    updateStatus(currentQ.id, 'marked_answered');
+                } else {
+                    updateStatus(currentQ.id, 'marked');
+                }
+                
+                if (currentQIndex < TEST_DATA.questions.length - 1) {
+                    const nextQ = TEST_DATA.questions[currentQIndex + 1];
+                    if (status[nextQ.id] === 'not_visited') {
+                         updateStatus(nextQ.id, 'not_answered');
+                    }
+                    setCurrentQIndex(prev => prev + 1);
+                }
+            };
+
+            const handleClearResponse = () => {
+                const currentQ = TEST_DATA.questions[currentQIndex];
+                setAnswers(prev => {
+                    const newAns = { ...prev };
+                    delete newAns[currentQ.id];
+                    return newAns;
+                });
+                updateStatus(currentQ.id, 'not_answered');
+            };
+
+            const handlePaletteClick = (index) => {
+                // Update current question status before leaving if it was visited
+                const currentQ = TEST_DATA.questions[currentQIndex];
+                // If we are leaving a question we simply visited but didn't answer/mark, it becomes "Not Answered" (Red)
+                if (status[currentQ.id] === 'not_visited' || (status[currentQ.id] === 'not_answered' && !answers[currentQ.id])) {
+                     updateStatus(currentQ.id, 'not_answered');
+                }
+
+                // Update target question to visited/not answered if it was white
+                const targetQ = TEST_DATA.questions[index];
+                if (status[targetQ.id] === 'not_visited') {
+                    updateStatus(targetQ.id, 'not_answered');
+                }
+                
+                setCurrentQIndex(index);
+                setIsPaletteOpen(false); // Close drawer on mobile
+            };
+
+            const handleSubmit = () => {
+                if (confirm("Are you sure you want to submit the test?")) {
+                    setIsSubmitted(true);
+                }
+            };
+
+            // Stats for Palette Header
+            const counts = useMemo(() => {
+                const c = { answered: 0, not_answered: 0, marked: 0, marked_answered: 0, not_visited: 0 };
+                Object.values(status).forEach(s => {
+                    if (c[s] !== undefined) c[s]++;
+                });
+                return c;
+            }, [status]);
+
+            // --- RENDER ---
+            
+            // 1. RESULT SCREEN
+            if (isSubmitted) {
+                let score = 0, correct = 0, wrong = 0;
+                TEST_DATA.questions.forEach(q => {
+                    if (answers[q.id] === q.correctAnswer) {
+                        score += TEST_DATA.marksForCorrect;
+                        correct++;
+                    } else if (answers[q.id]) {
+                        score -= TEST_DATA.marksForWrong;
+                        wrong++;
+                    }
+                });
+
+                return (
+                    <div className="h-full overflow-y-auto bg-gray-50 p-4 md:p-8">
+                        <div className="max-w-4xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden">
+                            <div className="bg-blue-600 text-white p-8 text-center">
+                                <h1 className="text-3xl font-bold mb-2">Test Result</h1>
+                                <p className="opacity-90 font-medium">{TEST_DATA.title}</p>
+                            </div>
+                            <div className="p-6 grid grid-cols-2 md:grid-cols-4 gap-4 border-b border-gray-100">
+                                <div className="text-center p-4 bg-blue-50 rounded-lg">
+                                    <div className="text-xs text-gray-500 uppercase font-bold">Total Score</div>
+                                    <div className="text-2xl font-bold text-blue-600">{score} <span className="text-sm text-gray-400">/ {TEST_DATA.totalMarks}</span></div>
+                                </div>
+                                <div className="text-center p-4 bg-green-50 rounded-lg">
+                                    <div className="text-xs text-green-700 uppercase font-bold">Correct</div>
+                                    <div className="text-2xl font-bold text-green-600">{correct}</div>
+                                </div>
+                                <div className="text-center p-4 bg-red-50 rounded-lg">
+                                    <div className="text-xs text-red-700 uppercase font-bold">Wrong</div>
+                                    <div className="text-2xl font-bold text-red-600">{wrong}</div>
+                                </div>
+                                <div className="text-center p-4 bg-gray-100 rounded-lg">
+                                    <div className="text-xs text-gray-600 uppercase font-bold">Attempted</div>
+                                    <div className="text-2xl font-bold text-gray-700">{correct + wrong}</div>
+                                </div>
+                            </div>
+                            <div className="p-6 bg-gray-50">
+                                <h2 className="text-xl font-bold text-gray-800 mb-4">Detailed Solutions</h2>
+                                <div className="space-y-4">
+                                    {TEST_DATA.questions.map((q, i) => {
+                                        const userAns = answers[q.id];
+                                        const isCorrect = userAns === q.correctAnswer;
+                                        const isSkipped = !userAns;
+                                        let borderColor = isCorrect ? 'border-green-500' : (isSkipped ? 'border-gray-300' : 'border-red-500');
+                                        let bgClass = isCorrect ? 'bg-green-50' : (isSkipped ? 'bg-white' : 'bg-red-50');
+
+                                        return (
+                                            <div key={q.id} className={`border-l-4 ${borderColor} ${bgClass} p-4 rounded shadow-sm bg-white`}>
+                                                <div className="flex gap-2 mb-2">
+                                                    <span className="font-bold text-gray-500">Q{i+1}.</span>
+                                                    <div className="flex-1 font-medium text-gray-800 whitespace-pre-line">{q.question}</div>
+                                                </div>
+                                                <div className="ml-6 space-y-1 text-sm mb-3">
+                                                    {q.options.map(opt => (
+                                                        <div key={opt.id} className={`flex items-center gap-2 ${opt.id === q.correctAnswer ? 'text-green-700 font-bold' : (opt.id === userAns ? 'text-red-600 line-through' : 'text-gray-500')}`}>
+                                                            {opt.id === q.correctAnswer ? "✓" : (opt.id === userAns ? "✗" : "○")} {opt.text}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                                <div className="ml-6 p-3 bg-blue-50 text-blue-900 text-sm rounded border border-blue-100">
+                                                    <strong className="block mb-1 flex items-center gap-2"><Icons.Info/> Explanation:</strong>
+                                                    {q.explanation}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            const currentQuestion = TEST_DATA.questions[currentQIndex];
+
+            // 2. TEST INTERFACE
+            return (
+                <div className="flex flex-col h-full">
+                    {/* Header */}
+                    <header className="bg-blue-600 text-white h-14 flex items-center justify-between px-4 shadow z-20">
+                        <div className="font-bold text-lg tracking-wide">{TEST_DATA.organization}</div>
+                        <div className="font-medium text-sm hidden md:block">{TEST_DATA.title}</div>
+                        <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-2 bg-white/20 px-3 py-1 rounded">
+                                <span className="text-xs uppercase opacity-80">Time Left:</span>
+                                <span className="font-mono font-bold text-lg">{formatTime(timeLeft)}</span>
+                            </div>
+                            <button className="md:hidden" onClick={() => setIsPaletteOpen(!isPaletteOpen)}><Icons.Menu /></button>
+                        </div>
+                    </header>
+
+                    {/* Main Body */}
+                    <div className="flex-1 flex overflow-hidden relative">
+                        
+                        {/* Question Area (Left) */}
+                        <div className="flex-1 flex flex-col bg-white w-full">
+                            {/* Question Content */}
+                            <div className="flex-1 overflow-y-auto p-4 md:p-8">
+                                <div className="max-w-4xl mx-auto">
+                                    <div className="flex gap-4 mb-6">
+                                        <span className="font-bold text-lg text-gray-500 pt-1">Q{currentQIndex + 1}.</span>
+                                        <div className="text-lg font-medium text-gray-800 leading-relaxed whitespace-pre-line">
+                                            {currentQuestion.question}
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-3 ml-0 md:ml-10">
+                                        {currentQuestion.options.map(opt => (
+                                            <div 
+                                                key={opt.id}
+                                                onClick={() => handleOptionSelect(opt.id)}
+                                                className={`p-3 md:p-4 border-2 rounded-lg cursor-pointer flex items-start gap-3 transition-all hover:bg-gray-50 ${answers[currentQuestion.id] === opt.id ? 'border-blue-600 bg-blue-50' : 'border-gray-200'}`}
+                                            >
+                                                <div className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${answers[currentQuestion.id] === opt.id ? 'border-blue-600' : 'border-gray-400'}`}>
+                                                    {answers[currentQuestion.id] === opt.id && <div className="w-2.5 h-2.5 bg-blue-600 rounded-full"></div>}
+                                                </div>
+                                                <span className="text-gray-700">{opt.text}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Footer Buttons */}
+                            <div className="h-16 bg-white border-t flex items-center justify-between px-4 md:px-8 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-10">
+                                <div className="flex gap-2">
+                                    <button onClick={handleMarkForReview} className="px-3 py-2 md:px-4 md:py-2 bg-purple-600 hover:bg-purple-700 text-white rounded font-medium text-xs md:text-sm transition">
+                                        <span className="hidden md:inline">Mark for Review & Next</span>
+                                        <span className="md:hidden">Review</span>
+                                    </button>
+                                    <button onClick={handleClearResponse} className="px-3 py-2 md:px-4 md:py-2 border border-gray-300 text-gray-600 rounded hover:bg-gray-100 font-medium text-xs md:text-sm transition">
+                                        <span className="hidden md:inline">Clear Response</span>
+                                        <span className="md:hidden">Clear</span>
+                                    </button>
+                                </div>
+                                <button onClick={handleSaveAndNext} className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold text-sm md:text-base shadow-md transition transform active:scale-95">
+                                    Save & Next
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Palette Sidebar (Right) */}
+                        <div className={`absolute inset-y-0 right-0 w-80 bg-white shadow-2xl transform transition-transform duration-300 z-30 flex flex-col border-l ${isPaletteOpen ? 'translate-x-0' : 'translate-x-full'} md:translate-x-0 md:relative`}>
+                            
+                            {/* User Info */}
+                            <div className="bg-blue-50 p-4 border-b flex items-center gap-3">
+                                <div className="w-10 h-10 bg-gray-300 rounded-full flex items-center justify-center text-gray-600"><Icons.User /></div>
+                                <div>
+                                    <div className="font-bold text-sm text-gray-800">Candidate Name</div>
+                                    <div className="text-xs text-gray-500">ExamTym Student</div>
+                                </div>
+                                <button className="ml-auto md:hidden" onClick={() => setIsPaletteOpen(false)}>✕</button>
+                            </div>
+
+                            {/* Legend */}
+                            <div className="p-3 grid grid-cols-2 gap-2 text-xs bg-white border-b">
+                                <div className="flex items-center gap-2"><div className="w-4 h-4 rounded status-answered flex items-center justify-center"></div> Answered</div>
+                                <div className="flex items-center gap-2"><div className="w-4 h-4 rounded status-not_answered flex items-center justify-center"></div> Not Answered</div>
+                                <div className="flex items-center gap-2"><div className="w-4 h-4 rounded status-not_visited border flex items-center justify-center"></div> Not Visited</div>
+                                <div className="flex items-center gap-2"><div className="w-4 h-4 rounded status-marked flex items-center justify-center"></div> Marked for Review</div>
+                                <div className="flex items-center gap-2 col-span-2"><div className="w-4 h-4 rounded status-marked_answered flex items-center justify-center"></div> Ans & Marked for Review (Evaluated)</div>
+                            </div>
+
+                            {/* Counts */}
+                            <div className="bg-gray-100 p-2 grid grid-cols-4 gap-1 text-center text-xs border-b">
+                                <div className="bg-green-100 text-green-800 rounded p-1"><strong>{counts.answered}</strong><br/>Ans</div>
+                                <div className="bg-red-100 text-red-800 rounded p-1"><strong>{counts.not_answered}</strong><br/>Not Ans</div>
+                                <div className="bg-purple-100 text-purple-800 rounded p-1"><strong>{counts.marked + counts.marked_answered}</strong><br/>Marked</div>
+                                <div className="bg-white text-gray-600 border rounded p-1"><strong>{counts.not_visited}</strong><br/>Visit</div>
+                            </div>
+
+                            {/* Grid */}
+                            <div className="flex-1 overflow-y-auto p-4 content-start">
+                                <div className="font-bold text-gray-700 mb-2 text-sm">Choose a Question:</div>
+                                <div className="grid grid-cols-4 gap-2">
+                                    {TEST_DATA.questions.map((q, idx) => (
+                                        <button 
+                                            key={q.id}
+                                            onClick={() => handlePaletteClick(idx)}
+                                            className={`h-9 w-full flex items-center justify-center font-semibold text-sm border rounded hover:opacity-80 transition ${currentQIndex === idx ? 'current-question' : ''} status-${status[q.id]}`}
+                                        >
+                                            {idx + 1}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Submit Button */}
+                            <div className="p-4 border-t bg-gray-50">
+                                <button onClick={handleSubmit} className="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded shadow transition transform active:scale-95">
+                                    Submit Test
+                                </button>
+                            </div>
+                        </div>
+
+                    </div>
+                    
+                    {/* Mobile Overlay */}
+                    {isPaletteOpen && <div className="fixed inset-0 bg-black/50 z-20 md:hidden" onClick={() => setIsPaletteOpen(false)}></div>}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
